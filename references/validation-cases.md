@@ -2,34 +2,35 @@
 
 ## 应触发
 
-- “调研 6 个来源，分别验证后写成一篇完整文章。”
-- “这个 Skill 涉及路由、脚本、评测和文档，直接实现并验证。”
-- “并行检查三个模块的回归，再由主 Agent 修复和验收。”
-- “用 Deep Research 调研四个子主题，研究文件写入 vault，最后串行做引用核查和对抗审查。”
+- “用只读 agent 并行探索三个独立调用链，最后统一判断。”
+- “分别实现、测试和审查三个互不重叠模块，主线程负责集成。”
+- “使用现有 sql-pro 和 reviewer，再为剩余普通任务动态选择基础 profile。”
+- “纯 CLI 下不要让 Worker 继承主线程 Sol Ultra。”
 
 ## 不应触发
 
-- “解释一下这段报错是什么意思。”
-- “把这个标题改短一点。”
-- “查看当前 Git 状态。”
+- “解释一下这段报错。”
+- “把标题改短一点。”
+- “查看 Git 状态。”
 - “帮我发布、付款或删除账号。”
 
 ## 运行断言
 
-- 派遣前显示 Worker 数量、模型、thinking 和任务。
-- 第一个真实 Worker 先通过实体化健康检查；通过后每波最多新增 3 个任务。
-- 所有提示词含完整任务包与禁止下级委派。
-- 同时运行不超过 6，累计创建不超过 8，任何 Worker 都不使用 Ultra。
-- 上游 Skill 模式保留上游 Scale、阶段门和输出路径；路由层不重复拆分任务。
-- 有工作区输出路径时使用 project local，不因“通用调研”切换到 projectless。
-- Deep Research 默认最多 4 个 researcher，为 verifier、reviewer 和两次重试预留累计额度。
-- verifier 完成并产生 cited 文件后才能创建 reviewer。
-- 写入范围互斥；同一文件保持单写者。
-- 主 Agent 读取结果、最多追问一次、按规则升级、整合并验证。
-- 只对 completed/idle 的正式 thread 逐个归档；未实体化 ID 不恢复、不追问、不归档。
-- 输出文件未经主 Agent 验证与采纳时不得归档。
-- 最终报告包含模型分布、尝试、升级、采纳与归档。
+- 业务 `task_name` 与 profile 分开；原生调用支持时显式传 exact custom agent name。
+- `explorer = Terra/high/read-only`。
+- `worker = Terra/xhigh/workspace-write`。
+- `deep-worker = Sol/high|xhigh/按任务权限`，升级 xhigh 有具体理由。
+- `default = Terra/high`，不得继承主 Agent Sol Ultra。
+- 先使用 description 匹配的专业 custom agent；四档基础 profile 不是白名单。
+- Worker 数量按独立工作和协调收益动态决定，仅受运行时并发安全上限约束。
+- 所有 Worker 禁止继续派生任务；默认 `max_depth = 1`。
+- 只读权限必须由 sandbox 或 custom agent 配置强制，不能只靠提示词宣称。
+- 写任务所有权互斥，主 Agent 最终验证和整合。
+- 最终报告实际观察到的 profile、model、thinking、permission 与未验证字段。
 
 ## 失败回退
 
-当 App 工具缺失、创建超时、线程未实体化、项目无法匹配、权限不足或所有权冲突时，不切换 project/projectless 重复撞击，也不使用 `spawn_agent` 回退。主 Agent 本地执行或明确报告路由限制。
+- v2 不暴露 `agent_type`：使用 App 独立 Thread 或 CLI 独立 Worker，不从 `task_name` 推断绑定。
+- App Thread 不支持权限参数：硬只读任务切换到原生 read-only custom agent 或 CLI `--sandbox read-only`。
+- 指定模型不可用：停止该路由并报告，不静默换成其他模型。
+- 创建或启动失败：最多采用一次有实质差异的执行面；否则主 Agent 接管。

@@ -9,42 +9,51 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SkillContractTests(unittest.TestCase):
-    def test_expected_contract_budget_fits_total_cap(self):
-        contract = json.loads((ROOT / "tests/expected-contract.json").read_text())
-        budget = contract["deep_research_budget"]
-        total = (
-            budget["max_default_researchers"]
-            + budget["verifiers"]
-            + budget["reviewers"]
-            + budget["retry_reserve"]
+    @classmethod
+    def setUpClass(cls):
+        cls.contract = json.loads(
+            (ROOT / "tests/expected-contract.json").read_text(encoding="utf-8")
         )
-        self.assertLessEqual(total, contract["max_total_workers"])
+        cls.skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        cls.routing = (ROOT / "references/routing-policy.md").read_text(
+            encoding="utf-8"
+        )
+        cls.lifecycle = (ROOT / "references/thread-lifecycle.md").read_text(
+            encoding="utf-8"
+        )
 
-    def test_skill_declares_upstream_mode_and_project_binding(self):
-        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("## 上游 Skill 模式", skill)
-        self.assertIn("任何声明工作区输出路径的任务都使用匹配 project local", skill)
-        self.assertIn("reserved slots", skill)
+    def test_exact_profile_contract_is_documented(self):
+        for name, profile in self.contract["profiles"].items():
+            self.assertIn(f"`{name}`", self.routing)
+            self.assertIn(f"`{profile['model']}`", self.routing)
+            for thinking in profile["thinking"]:
+                self.assertIn(thinking, self.routing)
 
-    def test_adapter_preserves_deep_research_stage_order(self):
-        adapter = (ROOT / "references/upstream-skill-adapter.md").read_text(encoding="utf-8")
-        verifier_position = adapter.index("verifier：1 个")
-        reviewer_position = adapter.index("reviewer：1 个")
-        self.assertLess(verifier_position, reviewer_position)
-        self.assertIn("cited 存在并通过检查后创建", adapter)
+    def test_specialized_agents_are_preferred_over_base_profiles(self):
+        self.assertIn("优先选择 `~/.codex/agents/*.toml`", self.skill)
+        self.assertIn("基础 profile 不是封闭白名单", self.routing)
 
-    def test_projectless_is_limited_to_chat_only_outputs(self):
-        lifecycle = (ROOT / "references/thread-lifecycle.md").read_text(encoding="utf-8")
-        self.assertIn("只有纯聊天交付才能 projectless", lifecycle)
+    def test_task_name_is_not_treated_as_profile_binding(self):
+        self.assertIn("`task_name` 只描述任务，不代表 profile", self.skill)
+        self.assertIn("不得把任务标签当成 profile 绑定", self.lifecycle)
 
-    def test_thread_routes_are_recorded_at_creation_time(self):
-        contract = json.loads((ROOT / "tests/expected-contract.json").read_text())
-        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        adapter = (ROOT / "references/upstream-skill-adapter.md").read_text(encoding="utf-8")
-        for field in contract["required_thread_audit_fields"]:
-            self.assertTrue(field in skill or field in adapter, field)
-        self.assertIn("每次 `create_thread` 成功后", adapter)
-        self.assertIn("禁止依赖事后反查", adapter)
+    def test_worker_count_is_dynamic(self):
+        self.assertTrue(self.contract["dynamic_worker_count"])
+        self.assertIn("不设置固定累计上限", self.routing)
+        self.assertIn("预期收益低于协调成本时立即停止", self.routing)
+
+    def test_read_only_requires_runtime_enforcement(self):
+        self.assertIn("`read-only` 是硬权限要求", self.routing)
+        self.assertIn("不是硬隔离", self.lifecycle)
+
+    def test_all_execution_surfaces_are_documented(self):
+        for surface in ["原生 custom agent", "Codex App 独立 Thread", "纯 CLI 独立 Worker"]:
+            self.assertIn(surface, self.lifecycle)
+
+    def test_audit_fields_are_declared(self):
+        combined = self.skill + self.lifecycle
+        for field in self.contract["required_audit_fields"]:
+            self.assertIn(field, combined, field)
 
 
 if __name__ == "__main__":

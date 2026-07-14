@@ -1,67 +1,40 @@
 # 上游 Skill 适配协议
 
-当 Deep Research、课程生产、PPT 或其他 Skill 已经定义工作流时，本 Skill 作为 Thread Orchestrator 执行。
+上游 Skill 已定义任务拆分、阶段顺序、文件路径和验收标准时，本 Skill 作为执行路由层。
 
-## 决策边界
+## 权责
 
-上游 Skill 拥有：
+上游 Skill 拥有：目标、Scale、子任务、阶段门、产物、业务验收和质量门。
 
-- 任务目标与 Scale
-- 子任务划分
-- 阶段顺序与依赖
-- 产出路径与文件格式
-- 业务验收与质量门
+本 Skill 拥有：profile、model、thinking、permission、执行面、Worker 生命周期、运行时并发容量、单写者和审计。
 
-本 Skill 拥有：
+不得重新执行上游 Scale、改写阶段依赖、跳过 verifier/reviewer 等质量门，或创建第二套状态真源。
 
-- Worker `model` 与 `thinking`
-- project / projectless 目标选择
-- Thread 创建、实体化、读取、追问与归档
-- 并发 6、累计 8、reserved slots 与升级次数
-- 单写者和禁止下级派遣等安全边界
+## 执行
 
-遇到冲突时，上游业务流程优先，路由安全上限保持强制。预算不足时收敛 Worker 数量并报告，禁止跳过上游验证阶段。
+1. 读取上游计划、账本、阶段门和输出路径。
+2. 对当前可运行任务逐项选择专业 custom agent 或四档基础 profile。
+3. 仅为当前依赖已经满足且彼此独立的任务创建 Worker；后续阶段到达时再增量创建。
+4. 有工作区产物时绑定匹配项目，并分配互斥所有权。
+5. 按 [Worker 生命周期](thread-lifecycle.md) 创建、确认、读取和追问。
+6. 主 Agent 验证产物，更新原账本；轻量 App Thread 只有结果采纳后才归档。
 
-## 调用流程
-
-1. 读取上游计划、任务账本、阶段门和输出路径。
-2. 接受上游已经完成的 Scale，不重新拆分任务。
-3. 计算当前阶段 Worker、后续阶段和重试的 reserved slots。
-4. 输出派遣通知，列明当前 Worker 与保留额度。
-5. 把上游任务转换成 `references/task-packet.md`，保留原始验收标准。
-6. 有工作区输出时绑定匹配 project local。
-7. 按 `references/thread-lifecycle.md` 创建、验证和读取 Thread。
-8. 主 Agent 验证输出文件并更新上游账本。
-9. 只有上游阶段完成且结果采纳后才归档。
-
-每次 `create_thread` 成功后，立即把 `thread_id / role / model / thinking` 写入上游 run summary；完成验收和归档后补充 `status / output / archived`。`read_thread` 视图不保证返回模型字段，禁止依赖事后反查恢复路由信息。
-
-## Deep Research 预设
-
-```text
-researcher_count + 1 verifier + 1 reviewer + retry_reserve <= 8
-```
-
-- researcher：默认 2-4 个，Luna X High；机械抽取可用 Luna High。
-- verifier：1 个，Luna X High，在 draft 存在后创建。
-- reviewer：1 个，Sol High，在 cited 存在并通过检查后创建。
-- FATAL 复审：最多一次 Sol X High，使用 retry reserve。
-- 所有任务绑定包含 `01_项目/调研` 的 vault project。
-- 每个 researcher 写唯一的 T1/T2/T3/T4 文件。
-
-## 状态复用
-
-上游已经维护 plan 或 task ledger 时，在原账本增加以下字段：
+在原账本增加：
 
 ```json
 {
-  "thread_id": null,
+  "task_name": null,
+  "role": null,
+  "profile": null,
+  "execution_surface": null,
+  "thread_or_session_id": null,
   "model": null,
   "thinking": null,
+  "permission": null,
   "attempt": 0,
   "adopted": false,
   "archived": false
 }
 ```
 
-不要额外创建 `agent_team/state.json`。只有上游没有恢复机制且任务满足耐久模式条件时，才使用本 Skill 的独立状态目录。
+并发数量由当前阶段可运行工作和运行时资源上限决定，不为未来阶段预设固定累计额度；必须确保后续质量门仍能获得资源。

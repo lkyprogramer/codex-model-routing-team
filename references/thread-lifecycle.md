@@ -1,46 +1,63 @@
-# 后台任务生命周期
+# Worker 生命周期
 
-## 创建前检查
+## 选择执行面
 
-- 确认 `codex_app__create_thread`、`codex_app__read_thread` 和 `codex_app__set_thread_archived` 可用。
-- 从 `references/routing-policy.md` 取得精确 `model` 与 `thinking`。如需核对本地目录，读取 `${CODEX_HOME:-~/.codex}/models_cache.json`，不要写死用户名路径。
-- 工具描述中的模型列表属于接口元数据；路由策略是本 Skill 的模型事实源。
-- 用第一个真实 Worker 兼作健康探针，禁止先批量创建空测试任务。
-- 任务包声明任何工作区输出路径时，先用 `codex_app__list_projects` 取得匹配的 `projectId` 并使用 project local。只有纯聊天交付才能 projectless。
+按以下顺序选择第一个能同时满足 profile、权限和可观察性的执行面。
 
-## 实体化门
+### 1. 原生 custom agent
 
-1. 调用 `create_thread`，显式传入任务包、路由策略规定的 `gpt-5.6-luna` / `gpt-5.6-sol`、对应 `thinking` 和目标环境。
-2. 必须等工具返回正式 `threadId`。
-3. 立即调用 `read_thread`。能读到 thread、cwd 和 turn 状态，即视为已实体化；turn 仍为 inProgress 或 items 暂时为空均可继续等待。
-4. 只有通过实体化门后，才把该任务计入 Worker 清单、累计创建数和耐久模式 `state.json`。
-5. 健康探针通过后，每波最多新增 3 个任务，防止多个新会话同时初始化 MCP 导致启动拥塞。
+当 `spawn_agent` 明确暴露 `agent_type` 或等价角色参数时：
 
-以下响应都视为创建失败：工具超时且没有正式 `threadId`；`read_thread` 返回 `not materialized yet`；恢复时报 `no rollout found`；任务不在正常列表且没有 rollout。
+1. 从已加载 custom agents 中选择确切 `name`。
+2. 调用时显式传入该 name；`task_name` 只使用语义任务标签。
+3. 创建后通过运行时元数据确认 `agent_role`、model、reasoning effort 和 sandbox；不可观察时如实标注未验证。
+4. Worker 完成后由主 Agent 汇总和验证。
 
-创建失败后立即停止同一批次。项目模式与 projectless 会经过相同的新会话初始化链，禁止把切换目标类型当作重试。主 Agent 本地接管并报告启动故障。
+如果工具只暴露 `task_name`，不得把任务标签当成 profile 绑定。
 
-如果错误明确指向 Luna / Sol 模型不可用或推理强度不兼容，报告本地模型目录与 App 运行时不一致。禁止换成旧模型继续派遣。
+### 2. Codex App 独立 Thread
 
-健康探针通过后，单个后续 Worker 失败不取消已经实体化的健康 Worker。保留成功结果，把失败项记录到上游任务账本，再按一次追问、一次升级或主 Agent 接管处理。
+原生工具无法显式绑定 profile，但 `codex_app__create_thread` 可用时：
 
-## 运行与读取
+1. 有工作区产物时先用 `codex_app__list_projects` 定位项目并选择 local 或 worktree；纯聊天交付才使用 projectless。
+2. 从路由策略取得精确 model 与 thinking，调用 `create_thread`。
+3. 立即用 `read_thread` 确认正式 `threadId`、cwd 和 turn 状态已经实体化。
+4. 在创建时记录 `thread_id / role / profile / model / thinking / requested_permission`；不要依赖事后反查恢复路由信息。
+5. 用 `send_message_to_thread` 在原 Thread 追问；结果被主 Agent 验证并采纳后才归档。
 
-- 轮询频率保持克制；看到 final answer 后再确认 turn 为 completed、thread 为 idle。
-- 追问只使用同一个正式 `threadId`，并保持原模型与推理强度；确需升级时显式传入新值。
-- 不把未实体化 ID 交给 `send_message_to_thread`。
+App Thread 是独立 Worker，不得称为原生 Subagent 或 custom agent。若 `create_thread` 没有 sandbox/permission 参数，`requested_permission` 只是任务约束，不是硬隔离；需要硬只读时切换到其他执行面。
 
-## 归档
+### 3. 纯 CLI 独立 Worker
 
-- 只归档已实体化、completed/idle、输出文件已由主 Agent 验证且结果已采纳的轻量任务。
-- 逐个调用 `set_thread_archived` 并等待成功响应，禁止并行连发归档请求。
-- 归档失败时先 `read_thread`：任务仍存在且 idle 时仅重试一次；不存在 rollout 时停止，不再制造错误弹窗。
-- 未实体化 ID 只存在于客户端临时状态，后端没有可删除或归档的任务。禁止直接写 SQLite；它会在 Codex 窗口重新加载或应用重启后消失。
+原生工具无法绑定 profile，且 App Thread 工具不可用或不能满足权限时，使用：
 
-## fork 应急路径
+```bash
+python3 <skill-dir>/scripts/run_cli_worker.py \
+  --profile explorer \
+  --cwd /absolute/project/path \
+  --prompt-file /absolute/task-packet.md \
+  --events /absolute/worker-events.jsonl \
+  --last-message /absolute/worker-result.md
+```
 
-`fork_thread` 可以创建有真实 rollout 的子任务，再用 `send_message_to_thread` 显式切换模型与 thinking。它会复制源任务的已完成历史，可能显著放大上下文和 Token 成本。仅当源历史很短、继承上下文有明确收益、且 `create_thread` 暂时不可用时使用；否则由主 Agent 接管。
+启动器显式传入 model、reasoning effort 与 sandbox，并通过参数数组调用 `codex exec`。`deep-worker` 可用 `--thinking xhigh`，并必须显式选择 `--sandbox read-only` 或 `workspace-write`。`default` 可用 `--sandbox read-only` 收紧权限。
 
-## 已知启动阻塞
+CLI Worker 是独立 Codex session，不共享主任务完整历史。任务包必须自包含；主 Agent 保存事件和最终消息，负责结果整合与验证。
 
-新任务会初始化当前启用的 MCP。某个 MCP 的鉴权发现或启动持续失败时，`create_thread` 可能在首条消息写入前超时并留下客户端空壳。先修复或禁用故障 MCP，再恢复路由；不要通过重复创建验证运气。
+## 并发与失败
+
+- 先确认第一个真实 Worker 已实体化或已开始输出事件，再增量创建后续 Worker。
+- 同时运行数不得超过当前宿主和 `agents.max_threads` 等资源上限。
+- 创建失败时停止同类无变化重试，保留已成功 Worker，由主 Agent 接管失败项或更换有实质差异的执行面。
+- 新 Worker 必须有新的独立价值；不得为了填满并发额度而派遣。
+
+## 完成与审计
+
+主 Agent 对每个 Worker 记录：
+
+```text
+task_name, role, profile, execution_surface, model, thinking,
+permission, thread_or_session_id, status, output, adopted, archived
+```
+
+最终交付必须说明哪些字段已由运行时观察确认，哪些只是请求值。
