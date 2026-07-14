@@ -7,7 +7,7 @@ compatibility:
   adapter_targets:
     - "openai"
   activation:
-    mode: "implicit-with-standing-user-authorization"
+    mode: "explicit-only"
     paths: []
   execution:
     context: "fork"

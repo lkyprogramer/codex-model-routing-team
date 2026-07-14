@@ -30,6 +30,10 @@ class SkillContractTests(unittest.TestCase):
         cls.evals = json.loads(
             (ROOT / "evals/verification-loop.json").read_text(encoding="utf-8")
         )
+        cls.openai_agent = (ROOT / "agents/openai.yaml").read_text(encoding="utf-8")
+        cls.interface_agent = (ROOT / "agents/interface.yaml").read_text(
+            encoding="utf-8"
+        )
 
     def test_exact_profile_contract_is_documented(self):
         for name, profile in self.contract["profiles"].items():
@@ -50,6 +54,10 @@ class SkillContractTests(unittest.TestCase):
         self.assertTrue(self.contract["dynamic_worker_count"])
         self.assertIn("不设置固定累计上限", self.routing)
         self.assertIn("预期收益低于协调成本时立即停止", self.routing)
+
+    def test_activation_requires_explicit_user_invocation(self):
+        self.assertIn("allow_implicit_invocation: false", self.openai_agent)
+        self.assertIn('mode: "explicit-only"', self.interface_agent)
 
     def test_read_only_requires_runtime_enforcement(self):
         self.assertIn("`read-only` 是硬权限要求", self.routing)
