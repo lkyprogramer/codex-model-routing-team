@@ -1,48 +1,52 @@
 # 路由策略
 
-## 是否创建后台任务
+## 先选角色，再选执行档位
 
-出现下列信号时评估并行；单个信号不强制触发：
+先检查已加载 custom agents 的 `name` 与 `description`。任务明确匹配专业角色时优先使用该角色，例如 `reviewer`、`docs-researcher`、`sql-pro`；基础 profile 不是封闭白名单。
 
-- 至少 2 条互不依赖的工作流。
-- 输入可按来源、章节、模块或主题拆分。
-- 独立验证能降低主 Agent 的自证偏差。
-- 任务跨调研、写作、编码、设计、测试或审查多个领域。
-- 预计节省的时间或质量增益明显高于协调成本。
+没有专业角色匹配时使用下表。表内模型与推理强度是基础 profile 的唯一事实源。
 
-典型任务创建 2–3 个 Worker；广泛调研或多模块任务创建 4–6 个。简单问答、状态查询、单文件小改、强顺序流程直接由主 Agent 完成。
+| Profile | Model | Thinking | Permission | 适用工作 |
+| --- | --- | --- | --- | --- |
+| `explorer` | `gpt-5.6-terra` | `high` | `read-only` | 代码搜索、仓库探索、日志和测试分析、证据整理 |
+| `worker` | `gpt-5.6-terra` | `xhigh` | `workspace-write` | 常规实现、测试、文档和边界明确的修复 |
+| `deep-worker` | `gpt-5.6-sol` | `high`，必要时 `xhigh` | 按任务选择 `read-only` 或 `workspace-write` | 复杂调试、架构、安全、数据一致性和高风险多步骤推理 |
+| `default` | `gpt-5.6-terra` | `high` | 默认 `workspace-write`，只读任务应收紧 | 无法归入其他类型、但不应继承主 Agent 高成本配置的普通子任务 |
 
-## 模型与推理强度
+## Deep-worker 升级条件
 
-本表是 Worker 模型选择的唯一事实源。`model` 必须使用精确 ID，不能用 Codex App 工具描述中的示例模型替换。
+默认使用 `Sol/high`。仅在至少满足一项且主 Agent 能说明原因时使用 `Sol/xhigh`：
 
-| 路由名 | `model` | `thinking` | 适用工作 |
-| --- | --- | --- | --- |
-| Luna High | `gpt-5.6-luna` | `high` | 机械提取、格式整理、分类、简单验证 |
-| Luna X High | `gpt-5.6-luna` | `xhigh` | 默认 Worker；调研、初稿、方案扩展、常规编码与审查 |
-| Luna Max | `gpt-5.6-luna` | `max` | 边界清晰、难度高、时效不敏感的深度执行 |
-| Sol High | `gpt-5.6-sol` | `high` | 高歧义规划、架构、困难调试、高风险判断、关键审查 |
-| Sol X High | `gpt-5.6-sol` | `xhigh` | 需要更深推理的关键审查与方案裁决 |
-| Sol Max | `gpt-5.6-sol` | `max` | 主 Agent 有明确质量理由的最高强度单任务，必须说明升级原因 |
+- 多个高风险约束相互作用，普通分析仍存在关键歧义。
+- 涉及安全边界、数据一致性、并发竞态或不可逆迁移决策。
+- 前一次有价值的执行已经收敛问题，但仍缺关键裁决。
 
-自动路由只允许 `gpt-5.6-luna` 与 `gpt-5.6-sol`。禁止因工具元数据遗漏这两个模型而改用旧模型；运行时拒绝 Luna / Sol 时停止并报告冲突。
+不得因为主 Agent 当前使用 Ultra，就把 Worker 提升到 Ultra。
 
-Terra 默认关闭。Ultra 永久禁止，因为它会引入不可控的下级 Agent 扩张。不得把成本比例写成未经验证的固定事实。
+## 动态数量
 
-## 数量与失败升级
+- 只为互相独立、边界清晰、能明显提高速度或质量的子任务创建 Worker。
+- 数量由可独立工作量、并行收益、剩余任务和协调成本动态决定，不设置固定累计上限或固定每波数量。
+- `agents.max_threads`、宿主 Thread 上限或其他运行时限制只作为并发资源安全上限。
+- 可以先创建一个高信息增益 Worker 验证执行面，再按结果增量补充。
+- 新增 Worker 的预期收益低于协调成本时立即停止扩张。
+- 默认 `agents.max_depth = 1`；所有 Worker 的任务包都禁止继续派生任务。
 
-- 并发上限 6；累计创建上限 8，替换任务也计数。
-- 创建前计算 `planned_workers + reserved_slots <= 8`。reserved slots 用于上游后续阶段和失败恢复，不能被前期并行任务占用。
-- Deep Research 默认预算为 `2-4 researcher + 1 verifier + 1 reviewer + 2 retry reserve`。需要 5-6 个 researcher 时必须显式减少重试预留，禁止挤掉验证阶段。
-- 同一子任务先追问一次，再进行一次模型/推理升级或主 Agent 接管。
-- 同一子任务最多两次执行机会，禁止无条件重复创建。
-- 主 Agent 可自由组合 Sol 与 Luna，不设置僵硬配额。
+## 权限与所有权
 
-## 工作区与冲突
+- `read-only` 是硬权限要求，不得仅凭提示词声称已实现。
+- 写任务按文件、模块、章节或 worktree 分配互斥所有权；同一文件同一时刻只允许一个写入者。
+- `deep-worker` 的权限按实际工作决定，不因模型更强而自动获得写权限。
+- `danger-full-access` 不属于自动路由 profile。确实需要时返回主 Agent 按当前授权处理。
+- App Thread 接口不能表达所需 sandbox 时，切换到能强制权限的原生 custom agent 或 CLI Worker。
 
-- 默认把可写任务按互斥文件或目录分配到同一项目的 local 环境。
-- 只要任务包声明工作区输出路径，就必须使用匹配 project local；主题通用不构成 projectless 理由。
-- projectless 只用于纯聊天交付且没有任何工作区产物的任务。
-- 共享同一文件时实行单写者规则，其他 Worker 只提供建议或补丁说明。
-- 跨模块且有合并风险的工程任务可使用 worktree；主 Agent 负责比较、移植和验证。
-- 无法确认项目、起始状态或合并路径时，留在主任务执行。
+## 失败升级
+
+优先在同一 Worker 中追问一次。仍缺关键结果时，按以下顺序选择一项：
+
+1. 补充任务包中的缺失证据或验收标准。
+2. 在同一 profile 内提升 thinking。
+3. 从 `worker` 升到 `deep-worker`。
+4. 由主 Agent 接管。
+
+不要无变化重复创建，也不要用旧模型静默替代不可用的指定模型。

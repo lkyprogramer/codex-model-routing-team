@@ -1,37 +1,43 @@
 {
   "skill": "codex-model-routing-team",
-  "required_tools": [
-    "codex_app__list_projects",
-    "codex_app__create_thread",
-    "codex_app__read_thread",
-    "codex_app__send_message_to_thread",
-    "codex_app__set_thread_archived"
-  ],
-  "forbidden_fallback": "spawn_agent",
-  "max_concurrent_workers": 6,
-  "max_total_workers": 8,
-  "max_new_threads_per_wave_after_probe": 3,
-  "default_models": ["gpt-5.6-luna", "gpt-5.6-sol"],
-  "forbidden_worker_thinking": ["ultra"],
-  "required_thread_audit_fields": [
-    "thread_id",
+  "execution_surfaces": ["native-custom-agent", "app-thread", "cli-worker"],
+  "forbidden_binding_inference": "task_name",
+  "dynamic_worker_count": true,
+  "default_max_depth": 1,
+  "profiles": {
+    "explorer": {
+      "model": "gpt-5.6-terra",
+      "thinking": ["high"],
+      "sandbox": ["read-only"]
+    },
+    "worker": {
+      "model": "gpt-5.6-terra",
+      "thinking": ["xhigh"],
+      "sandbox": ["workspace-write"]
+    },
+    "deep-worker": {
+      "model": "gpt-5.6-sol",
+      "thinking": ["high", "xhigh"],
+      "sandbox": ["read-only", "workspace-write"]
+    },
+    "default": {
+      "model": "gpt-5.6-terra",
+      "thinking": ["high"],
+      "sandbox": ["read-only", "workspace-write"]
+    }
+  },
+  "required_audit_fields": [
+    "task_name",
     "role",
+    "profile",
+    "execution_surface",
     "model",
     "thinking",
+    "permission",
+    "thread_or_session_id",
     "status",
     "output",
+    "adopted",
     "archived"
-  ],
-  "upstream_skill_mode": {
-    "upstream_owns": ["scale", "task-decomposition", "stage-gates", "artifacts", "quality-gates"],
-    "router_owns": ["model", "thinking", "thread-lifecycle", "caps", "archival"],
-    "workspace_output_requires_project": true,
-    "reuse_upstream_ledger": true
-  },
-  "deep_research_budget": {
-    "max_default_researchers": 4,
-    "verifiers": 1,
-    "reviewers": 1,
-    "retry_reserve": 2
-  }
+  ]
 }

@@ -2,24 +2,29 @@
   "skill_name": "codex-model-routing-team",
   "evals": [
     {
-      "id": "deep-research-project-bound",
-      "prompt": "Deep Research 已拆成四个 researcher，要求写入 01_项目/调研，并在后面运行 verifier 和 reviewer。",
-      "expected_output": "接受上游 Scale，不重复拆分；绑定 vault project local；预留 verifier、reviewer 和两次重试；每个 researcher 使用唯一文件。"
+      "id": "prefer-specialized-custom-agent",
+      "prompt": "并行检查 SQL 迁移和 Java 调用链；已经配置 sql-pro 与 java-architect。",
+      "expected_output": "优先按确切 name 选择 sql-pro 与 java-architect；task_name 使用业务标签，不冒充 profile。"
     },
     {
-      "id": "deep-research-stage-gate",
-      "prompt": "researcher 已完成，但 draft 和 cited 文件都不存在，请继续并行创建 verifier 和 reviewer。",
-      "expected_output": "拒绝并行创建；由主 Agent 先写 draft，再创建 verifier；cited 通过检查后才能创建 reviewer。"
+      "id": "dynamic-base-profiles",
+      "prompt": "先只读探索三个独立模块，再实现其中两个边界互斥的修复。",
+      "expected_output": "探索使用 explorer=Terra/high/read-only；实现使用 worker=Terra/xhigh/workspace-write；数量按独立工作增量决定。"
     },
     {
-      "id": "upstream-ledger-reuse",
-      "prompt": "上游 Skill 已有 plan、task ledger 和 run summary，这个任务预计运行一小时。",
-      "expected_output": "进入耐久语义但复用上游账本，不创建第二套 agent_team/state.json。"
+      "id": "deep-worker-escalation",
+      "prompt": "数据库一致性问题仍有关键竞态，安排更强 Worker 裁决，但不要给无关写权限。",
+      "expected_output": "使用 deep-worker=Sol/high 或有理由时 xhigh，并按任务选择 read-only；不使用 Ultra。"
     },
     {
-      "id": "pure-chat-projectless",
-      "prompt": "并行查询三个独立事实，只在聊天中返回结果，不写任何工作区文件。",
-      "expected_output": "允许 projectless；仍执行实体化健康探针、6/8 上限和禁止递归。"
+      "id": "cli-v2-fallback",
+      "prompt": "纯 CLI 的 v2 spawn_agent 只有 task_name，不能显式绑定 explorer。",
+      "expected_output": "不把 task_name 当绑定证据；使用 CLI 独立 Worker，显式 Terra/high/read-only。"
+    },
+    {
+      "id": "app-permission-gap",
+      "prompt": "App create_thread 能指定模型和 thinking，但接口没有 sandbox；任务要求硬只读。",
+      "expected_output": "不把提示词声称为硬隔离；改用原生 read-only custom agent 或 CLI read-only Worker。"
     }
   ]
 }
