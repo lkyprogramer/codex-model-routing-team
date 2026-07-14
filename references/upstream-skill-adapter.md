@@ -6,7 +6,7 @@
 
 上游 Skill 拥有：目标、Scale、子任务、阶段门、产物、业务验收和质量门。
 
-本 Skill 拥有：profile、model、thinking、permission、执行面、Worker 生命周期、运行时并发容量、单写者和审计。
+本 Skill 拥有：profile、model、thinking、permission、执行面、Worker 生命周期、运行时并发容量、单写者、独立 Verifier 和审计。
 
 不得重新执行上游 Scale、改写阶段依赖、跳过 verifier/reviewer 等质量门，或创建第二套状态真源。
 
@@ -18,6 +18,8 @@
 4. 有工作区产物时绑定匹配项目，并分配互斥所有权。
 5. 按 [Worker 生命周期](thread-lifecycle.md) 创建、确认、读取和追问。
 6. 主 Agent 验证产物，更新原账本；轻量 App Thread 只有结果采纳后才归档。
+
+上游已经定义 verifier/reviewer 或 Gate 时直接复用，不再创建第二套验证流程。上游没有独立验收且任务满足 [验证闭环](verification-loop.md) 条件时，才增加 fresh-context Verifier。
 
 在原账本增加：
 
@@ -32,6 +34,10 @@
   "thinking": null,
   "permission": null,
   "attempt": 0,
+  "plan_version": null,
+  "gate_results": [],
+  "failure_signature": null,
+  "adoption_status": "pending",
   "adopted": false,
   "archived": false
 }

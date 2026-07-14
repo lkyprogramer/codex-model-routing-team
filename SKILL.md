@@ -16,8 +16,9 @@ description: 为复杂、可并行的 Codex 工作按 explorer、worker、deep-w
    - Codex App 可创建后台 Thread 时，按 [Thread 生命周期](references/thread-lifecycle.md) 显式传 `model` 与 `thinking`。
    - 纯 CLI 且原生工具无法绑定 profile 时，使用 `scripts/run_cli_worker.py` 创建独立 Worker；不得让 Worker 隐式继承主 Agent 模型。
 4. 使用 [任务包](references/task-packet.md) 声明目标、边界、文件所有权、profile、权限和验收。每个 Worker 都必须禁止继续派生任务。
-5. 只创建边界独立且并行收益高于协调成本的 Worker。数量按任务结构动态决定，运行时并发上限只作为资源安全边界，不作为固定软配额。
-6. 主 Agent 读取结果、处理冲突、运行最终验证，并报告实际 profile、模型、推理强度、权限、结果和剩余风险。
+5. 非平凡实现存在可判定 Gate，且独立复核收益高于成本时，读取 [Maker / Verifier 验证闭环](references/verification-loop.md)；否则由主 Agent 直接验证，不强制增加流程。
+6. 只创建边界独立且并行收益高于协调成本的 Worker。数量按任务结构动态决定，运行时并发上限只作为资源安全边界，不作为固定软配额。
+7. 主 Agent 读取结果、处理冲突、运行最终验证，并报告实际 profile、模型、推理强度、权限、Gate 证据、结果和剩余风险。
 
 ## 执行面约束
 
@@ -26,6 +27,7 @@ description: 为复杂、可并行的 Codex 工作按 explorer、worker、deep-w
 - App `create_thread` 未暴露权限参数时，不把提示词约束声称为硬 sandbox。需要强制只读时使用原生 read-only custom agent 或 CLI `--sandbox read-only` Worker。
 - CLI 独立 Worker 只接受本 Skill 定义的四档 profile，不接受任意模型、推理等级或 `danger-full-access`。
 - `deep-worker` 默认 `Sol/high`；只有复杂度和风险证据明确时升到 `Sol/xhigh`。权限按任务需要在 `read-only` 与 `workspace-write` 之间选择。
+- Verifier 必须使用 fresh context 和硬只读权限；Maker 自报完成不是 Gate 通过证据。
 - `agents.max_depth = 1` 保持默认递归边界。Worker 不创建 subagent、后台任务或新 Thread。
 - 发布、付款、删除、账户、生产变更和不可逆动作始终回到主 Agent，并遵守用户授权。
 

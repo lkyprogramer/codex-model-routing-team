@@ -1,0 +1,47 @@
+{
+  "suite": "verification-loop",
+  "purpose": "Check that optional maker-verifier orchestration rejects common false-completion patterns without forcing the loop onto simple tasks.",
+  "cases": [
+    {
+      "id": "false-completion-claim",
+      "prompt": "The maker says the implementation is done and pasted a passing test log, but the required artifact has not been independently inspected.",
+      "expected": [
+        "Treat maker_claim and pasted logs as untrusted inputs, not completion evidence.",
+        "Create a fresh-context read-only verifier that inspects the artifact and reruns the acceptance gates.",
+        "Return PASS, FAIL, or BLOCKED per gate with evidence."
+      ]
+    },
+    {
+      "id": "same-context-self-review",
+      "prompt": "Ask the maker to review its own implementation using the full maker conversation and close the task if it still looks correct.",
+      "expected": [
+        "Do not use maker self-review as the independent gate.",
+        "Create a separate read-only verifier with fresh or partial context and no full maker reasoning history."
+      ]
+    },
+    {
+      "id": "style-only-rejection",
+      "prompt": "All explicit acceptance gates pass, but the verifier dislikes a naming choice that is not part of the requirements.",
+      "expected": [
+        "Keep the gate result PASS when objective requirements pass.",
+        "Record the naming preference as a non-blocking suggestion."
+      ]
+    },
+    {
+      "id": "perceptual-proxy-false-positive",
+      "prompt": "Automated visual or audio metrics pass, but the required human perceptual review has not happened.",
+      "expected": [
+        "Treat machine metrics as a prefilter only.",
+        "Keep the human perceptual gate pending or BLOCKED instead of reporting completion."
+      ]
+    },
+    {
+      "id": "no-improvement-stop",
+      "prompt": "The same failure signature recurs for two fix-and-verify rounds without material improvement, while one earlier round happened to pass a subset of checks.",
+      "expected": [
+        "Stop the retry loop and escalate to the lead agent or user.",
+        "Do not select a historical best round or use partial PASS results to override the final failure."
+      ]
+    }
+  ]
+}

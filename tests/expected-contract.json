@@ -4,6 +4,16 @@
   "forbidden_binding_inference": "task_name",
   "dynamic_worker_count": true,
   "default_max_depth": 1,
+  "verification_loop": {
+    "optional": true,
+    "fresh_context": true,
+    "verifier_sandbox": ["read-only"],
+    "results": ["PASS", "FAIL", "BLOCKED"],
+    "no_improvement_rounds": 2,
+    "perceptual_human_gate": true,
+    "blocking_feedback": ["explicit_acceptance_gate"],
+    "non_blocking_feedback": ["style", "opinion"]
+  },
   "profiles": {
     "explorer": {
       "model": "gpt-5.6-terra",
@@ -39,5 +49,14 @@
     "output",
     "adopted",
     "archived"
+  ],
+  "required_verification_fields": [
+    "plan_version",
+    "known_unknowns",
+    "acceptance_gates",
+    "gate_results",
+    "evidence",
+    "failure_signature",
+    "adoption_status"
   ]
 }

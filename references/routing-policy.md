@@ -40,9 +40,17 @@
 - `danger-full-access` 不属于自动路由 profile。确实需要时返回主 Agent 按当前授权处理。
 - App Thread 接口不能表达所需 sandbox 时，切换到能强制权限的原生 custom agent 或 CLI Worker。
 
+## Maker / Verifier 路由
+
+- Researcher：优先领域只读 custom agent，否则 `explorer = Terra/high/read-only`。
+- Maker：常规实现使用 `worker = Terra/xhigh/workspace-write`；复杂高风险实现使用 `deep-worker = Sol/high|xhigh`。
+- Verifier：优先 `reviewer`、领域审查 agent 或 `verify-claims`。没有专业角色时使用 CLI `default --sandbox read-only`；高风险裁决可使用 CLI `deep-worker --sandbox read-only`。
+- 独立性来自 fresh context、原始证据和不同职责，不强制为了形式切换模型。
+- App Thread 无法提供硬只读权限时，不得作为要求只读的 Verifier。
+
 ## 失败升级
 
-优先在同一 Worker 中追问一次。仍缺关键结果时，按以下顺序选择一项：
+普通 Worker 信息不足时优先在同一 Worker 中追问一次。Verification loop 的 Gate FAIL 必须回到 Maker 修复，再由独立 Verifier 复核。仍缺关键结果时，按以下顺序选择一项：
 
 1. 补充任务包中的缺失证据或验收标准。
 2. 在同一 profile 内提升 thinking。

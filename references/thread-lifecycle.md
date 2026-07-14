@@ -44,6 +44,17 @@ python3 <skill-dir>/scripts/run_cli_worker.py \
 
 CLI Worker 是独立 Codex session，不共享主任务完整历史。任务包必须自包含；主 Agent 保存事件和最终消息，负责结果整合与验证。
 
+## Fresh-context Verifier
+
+启用 [验证闭环](verification-loop.md) 时，Verifier 作为新的只读 Worker 创建：
+
+- 原生 v1 使用确切 reviewer/领域审查 agent name，并采用 context-free 或部分历史 fork。
+- App 使用独立 Thread；接口不能提供硬只读时切换到 CLI。
+- CLI 使用独立 `codex exec` session，传入自包含 verifier task packet。
+- 不 resume Maker session，不复制 Maker 完整对话，不把 Maker claim 当作期望答案。
+
+Verifier 完成后记录逐 Gate 结果和证据。FAIL 退回 Maker；BLOCKED 交由主 Agent 解阻。重试仍创建 fresh-context Verifier，避免失败结论和修复过程污染后续判断。
+
 ## 并发与失败
 
 - 先确认第一个真实 Worker 已实体化或已开始输出事件，再增量创建后续 Worker。
@@ -57,7 +68,8 @@ CLI Worker 是独立 Codex session，不共享主任务完整历史。任务包�
 
 ```text
 task_name, role, profile, execution_surface, model, thinking,
-permission, thread_or_session_id, status, output, adopted, archived
+permission, thread_or_session_id, status, output, adopted, archived,
+plan_version, gate_results, evidence, failure_signature, adoption_status
 ```
 
 最终交付必须说明哪些字段已由运行时观察确认，哪些只是请求值。

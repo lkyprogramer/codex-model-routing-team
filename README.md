@@ -4,6 +4,8 @@
 
 Keep one lead Codex agent responsible for planning, integration, and verification while routing independent work to explicit execution profiles. The skill supports native custom agents, Codex App background threads, and standalone CLI workers.
 
+For non-trivial implementation with judgeable acceptance gates, the skill can optionally use an independent verification loop: a researcher resolves material unknowns, a maker implements, a fresh-context read-only verifier reruns the gates, and the lead integrates the evidence. Simple tasks do not pay this coordination cost.
+
 ## Base profiles
 
 | Profile | Model | Thinking | Permission |
@@ -22,6 +24,12 @@ Specialized custom agents take precedence. These four profiles are fallbacks for
 - In pure CLI environments, use `scripts/run_cli_worker.py` to launch an independent `codex exec` worker with an explicit model, reasoning effort, and sandbox.
 
 Never treat `task_name` as proof that a custom agent was bound. The standalone CLI path prevents workers from silently inheriting a Sol Ultra parent configuration.
+
+Example request:
+
+```text
+Use $codex-model-routing-team to implement this change, then create a fresh-context read-only verifier that independently reruns the acceptance gates.
+```
 
 ## Install
 
