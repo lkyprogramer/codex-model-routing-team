@@ -16,9 +16,11 @@ agent_team/
   handoffs/
 ```
 
-`state.json` 至少记录：根任务目标、运行时并发上限、每个 Worker 的 task name、role、profile、执行面、thread/session id、model、thinking、permission、所有权、状态、尝试次数、输出、采纳与归档状态。
+`state.json` 至少记录：根任务目标、运行时并发上限、每个 Worker 的 task name、role、profile、执行面、thread/session id、model、thinking、permission、所有权、状态、尝试次数、输出、采纳与归档状态。启用验证闭环时还要记录 `plan_version`、`known_unknowns`、`acceptance_gates`、逐轮证据、`failure_signature` 和 `adoption_status`。
 
 不设置固定累计 Worker 数。恢复时先读取账本，计算仍有独立价值的剩余工作和当前运行时容量，禁止重复创建已完成任务。
+
+同一 Gate 连续两轮 failure signature 没有实质改善时停止恢复循环，交回主 Agent 或用户裁决。感知质量 Gate 必须保留未完成的人类判断状态，不能因机器指标通过而在恢复时自动关闭。
 
 ## 风险门与回滚
 

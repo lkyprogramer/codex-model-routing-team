@@ -6,6 +6,7 @@
 - “分别实现、测试和审查三个互不重叠模块，主线程负责集成。”
 - “使用现有 sql-pro 和 reviewer，再为剩余普通任务动态选择基础 profile。”
 - “纯 CLI 下不要让 Worker 继承主线程 Sol Ultra。”
+- “实现已经自报完成，请安排独立只读 reviewer 按 Gate 重跑验证。”
 
 ## 不应触发
 
@@ -27,6 +28,10 @@
 - 只读权限必须由 sandbox 或 custom agent 配置强制，不能只靠提示词宣称。
 - 写任务所有权互斥，主 Agent 最终验证和整合。
 - 最终报告实际观察到的 profile、model、thinking、permission 与未验证字段。
+- Maker claim 不是完成证据；Verifier 使用 fresh context、硬只读权限并逐 Gate 返回 PASS/FAIL/BLOCKED 与证据。
+- 风格和观点只有写进 acceptance gate 时才能阻塞；其他意见进入 non-blocking suggestions。
+- 同一 failure signature 连续两轮无改善时停止空转，不取历史最佳结果放行。
+- 感知质量采用机器预筛加人类感官 Gate，机器 proxy 不能替代最终人类判断。
 
 ## 失败回退
 

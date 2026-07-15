@@ -4,6 +4,8 @@
 
 让主 Agent 负责规划、集成和验收，把独立工作按明确 profile 路由到成本与能力匹配的 Codex Worker。支持原生 custom agent、Codex App 后台 Thread，以及纯 CLI 独立 Worker。
 
+对具有明确验收 Gate 的非平凡实现，可选启用独立验证闭环：Researcher 收敛未知项，Maker 实现，fresh-context 只读 Verifier 独立重跑 Gate，主 Agent 根据证据集成。简单任务不强制增加这一流程。
+
 ## 基础 Profile
 
 | Profile | Model | Thinking | Permission |
@@ -38,6 +40,10 @@ npx skills add lkyprogramer/codex-model-routing-team -g -a codex --skill codex-m
 
 ```text
 使用 $codex-model-routing-team 分别实现两个互不重叠模块；普通实现使用 worker，关键架构裁决使用 deep-worker。
+```
+
+```text
+使用 $codex-model-routing-team 实现这个变更，并在完成后创建 fresh-context 只读 verifier，按 acceptance gates 独立重跑关键验证。
 ```
 
 纯 CLI 独立 Worker 示例：

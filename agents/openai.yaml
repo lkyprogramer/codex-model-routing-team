@@ -1,6 +1,6 @@
 interface:
   display_name: "Codex 模型路由团队"
-  short_description: "按 profile 路由 App 与 CLI Codex Worker"
-  default_prompt: "使用 $codex-model-routing-team 为这个任务选择专业 custom agent 或基础执行 profile，并动态组织独立 Worker。"
+  short_description: "按 profile 路由并独立验收 Codex Worker"
+  default_prompt: "使用 $codex-model-routing-team 为这个任务选择执行 profile，动态组织独立 Worker，并在需要时启用 fresh-context verifier。"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
